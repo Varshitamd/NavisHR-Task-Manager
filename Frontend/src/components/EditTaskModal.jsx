@@ -17,6 +17,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
     assignedBy: task.assignedBy || "",
     priority: task.priority || "medium",
     status: task.status || "todo",
+    remarks: task.remarks || "",
   });
 
   useEffect(() => {
@@ -30,6 +31,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
       assignedBy: task.assignedBy || "",
       priority: task.priority || "medium",
       status: task.status || "todo",
+      remarks: task.remarks || "",
     });
   }, [task]);
 
@@ -45,17 +47,38 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
     onSave(editedTask);
   };
 
-  // ✅ Permission logic
+  // ✅ Permission logic (Fixed to include admin role)
   const canEditAll =
+    user?.role === 'admin' || 
     user?.email?.toLowerCase() === editedTask.assignedBy?.toLowerCase();
   const canEditLimited =
     user?.email?.toLowerCase() === editedTask.assignTo?.toLowerCase();
 
-  // ✅ Helper for field disabling
-  const disableIfNotAllowed = (isAlwaysEditable = false) => {
-    if (canEditAll) return false; // creator can edit all
-    if (canEditLimited && isAlwaysEditable) return false; // assignee can edit description/status/priority
-    return true; // everyone else read-only
+  // ✅ PROPER PERMISSION CHECKING - Disable fields based on user role
+  const disableIfNotAllowed = (fieldType = "full") => {
+    console.log('🔍 Debug Info:');
+    console.log('User:', user?.email, 'Role:', user?.role);
+    console.log('Task assignedBy:', editedTask.assignedBy, 'assignTo:', editedTask.assignTo);
+    console.log('canEditAll:', canEditAll, 'canEditLimited:', canEditLimited);
+    
+    // ✅ Admin and Task Creator can edit everything
+    if (canEditAll) {
+      console.log('✅ Full access - can edit all fields');
+      return false; // NOT disabled = can edit
+    }
+    
+    // ✅ Task Assignee can ONLY edit Status (and transfer)
+    if (canEditLimited) {
+      console.log('⚠️ Limited access - can only edit status');
+      if (fieldType === "status") {
+        return false; // NOT disabled = can edit status
+      }
+      return true; // DISABLED = cannot edit other fields
+    }
+    
+    // ❌ Others cannot edit anything
+    console.log('❌ No access - cannot edit');
+    return true; // DISABLED = cannot edit
   };
 
   return (
@@ -72,7 +95,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
               onChange={(e) => handleChange("taskName", e.target.value)}
               className="w-full border px-3 py-2 rounded"
               rows={2}
-              disabled={disableIfNotAllowed()}
+              disabled={disableIfNotAllowed("taskName")}
             />
           </div>
 
@@ -84,7 +107,20 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
               onChange={(e) => handleChange("taskDesc", e.target.value)}
               className="w-full border px-3 py-2 rounded"
               rows={3}
-              disabled={disableIfNotAllowed(true)}
+              disabled={disableIfNotAllowed("description")}
+            />
+          </div>
+
+          {/* ✅ Remarks */}
+          <div>
+            <label className="block text-sm font-medium mb-1">Remarks</label>
+            <textarea
+              value={editedTask.remarks || ""}
+              onChange={(e) => handleChange("remarks", e.target.value)}
+              className="w-full border px-3 py-2 rounded"
+              rows={2}
+              placeholder="Add any notes or references about the task"
+              disabled={disableIfNotAllowed("remarks")}
             />
           </div>
 
@@ -97,7 +133,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
                 value={editedTask.startDate}
                 onChange={(e) => handleChange("startDate", e.target.value)}
                 className="w-full border px-3 py-2 rounded"
-                disabled={disableIfNotAllowed()}
+                disabled={disableIfNotAllowed("startDate")}
               />
             </div>
 
@@ -108,7 +144,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
                 value={editedTask.endDate}
                 onChange={(e) => handleChange("endDate", e.target.value)}
                 className="w-full border px-3 py-2 rounded"
-                disabled={disableIfNotAllowed()}
+                disabled={disableIfNotAllowed("endDate")}
               />
             </div>
           </div>
@@ -121,14 +157,20 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
                 value={editedTask.assignTo}
                 onChange={(e) => handleChange("assignTo", e.target.value)}
                 className="w-full border px-3 py-2 rounded"
-                disabled={disableIfNotAllowed()}
+                disabled={disableIfNotAllowed("assignTo")}
               >
-                <option value="">Select user</option>
-                {userList.map((u) => (
-                  <option key={u.email} value={u.email}>
-                    {u.name}
-                  </option>
-                ))}
+                <option value="">
+                  {userList.length === 0 ? "Loading users..." : "Select user"}
+                </option>
+                {userList.length > 0 ? (
+                  userList.map((u) => (
+                    <option key={u.email} value={u.email}>
+                      {u.name}
+                    </option>
+                  ))
+                ) : (
+                  <option disabled>No users available</option>
+                )}
               </select>
             </div>
 
@@ -151,7 +193,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
                 value={editedTask.priority}
                 onChange={(e) => handleChange("priority", e.target.value)}
                 className="w-full border px-3 py-2 rounded"
-                disabled={disableIfNotAllowed(true)}
+                disabled={disableIfNotAllowed("priority")}
               >
                 <option value="high">High</option>
                 <option value="medium">Medium</option>
@@ -165,7 +207,7 @@ const EditTaskModal = ({ task, onClose, onSave }) => {
                 value={editedTask.status}
                 onChange={(e) => handleChange("status", e.target.value)}
                 className="w-full border px-3 py-2 rounded"
-                disabled={disableIfNotAllowed(true)}
+                disabled={disableIfNotAllowed("status")}
               >
                 <option value="todo">Todo</option>
                 <option value="pending">Pending</option>

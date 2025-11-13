@@ -1,5 +1,5 @@
 // ✅ src/components/TaskModal.jsx
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useTasks } from "../context/TaskContext";
 import { useAuth } from "../context/AuthContext";
 
@@ -21,7 +21,13 @@ export default function TaskModal({ isOpen, onClose }) {
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState("todo");
   const [priority, setPriority] = useState("medium");
+  const [remarks, setRemarks] = useState("");
   const [files, setFiles] = useState([]);
+
+  // Debug: Log userList when it changes
+  useEffect(() => {
+    console.log("🔍 TaskModal - userList updated:", userList);
+  }, [userList]);
 
   if (!isOpen) return null;
 
@@ -51,6 +57,7 @@ export default function TaskModal({ isOpen, onClose }) {
     fd.append("assignTo", assignedTo);
     fd.append("status", status);
     fd.append("priority", priority);
+    fd.append("remarks", remarks);
 
     files.forEach((file) => fd.append("attachments", file));
 
@@ -70,6 +77,7 @@ export default function TaskModal({ isOpen, onClose }) {
       setDescription("");
       setStatus("todo");
       setPriority("medium");
+      setRemarks("");
       setFiles([]);
 
     } catch (err) {
@@ -150,12 +158,18 @@ export default function TaskModal({ isOpen, onClose }) {
               onChange={(e) => setAssignedTo(e.target.value)}
               required
             >
-              <option value="">Select user</option>
-              {userList.map((u) => (
-                <option key={u.email} value={u.email}>
-                  {u.name}
-                </option>
-              ))}
+              <option value="">
+                {userList.length === 0 ? "Loading users..." : "Select user"}
+              </option>
+              {userList.length > 0 ? (
+                userList.map((u) => (
+                  <option key={u.email} value={u.email}>
+                    {u.name}
+                  </option>
+                ))
+              ) : (
+                <option disabled>No users available</option>
+              )}
             </select>
           </div>
 
@@ -202,6 +216,18 @@ export default function TaskModal({ isOpen, onClose }) {
             </select>
           </div>
 
+          {/* Remarks */}
+          <div className="col-span-2">
+            <label className="font-medium text-gray-700">Remarks</label>
+            <textarea
+              rows="2"
+              className="w-full border rounded-lg p-2 mt-1"
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              placeholder="Add any notes or references about the task, especially if attachments are included"
+            />
+          </div>
+
           {/* Attachments */}
           <div className="col-span-2">
             <label className="font-medium text-gray-700">Attachments</label>
@@ -213,22 +239,25 @@ export default function TaskModal({ isOpen, onClose }) {
             />
 
             {files.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-2">
-                {files.map((file) => (
-                  <span
-                    key={file.name}
-                    className="bg-gray-100 px-3 py-1 rounded-full text-xs flex items-center gap-2"
-                  >
-                    {file.name}
-                    <button
-                      type="button"
-                      className="text-red-500"
-                      onClick={() => removeFile(file.name)}
+              <div className="mt-3">
+                <div className="text-xs font-semibold text-gray-600 mb-2">Selected Files ({files.length}):</div>
+                <div className="flex flex-wrap gap-2">
+                  {files.map((file) => (
+                    <span
+                      key={file.name}
+                      className="bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-xs flex items-center gap-2 border border-indigo-300"
                     >
-                      ×
-                    </button>
-                  </span>
-                ))}
+                      📎 {file.name}
+                      <button
+                        type="button"
+                        className="text-red-500 font-bold hover:text-red-700"
+                        onClick={() => removeFile(file.name)}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
           </div>

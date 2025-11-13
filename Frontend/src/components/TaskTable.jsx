@@ -4,7 +4,7 @@ import EditTaskModal from "./EditTaskModal";
 import TaskDetailsModal from "./TaskDetailsModal";
 
 export default function TaskTable({tasks}) {
-  console.log("areyyyyyyy", tasks, tasks[0].uuid);
+  // console.log("areyyyyyyy", tasks, tasks[0].uuid);
   const {updateTask, deleteTask } = useTasks();
 
   const [search, setSearch] = useState("");
@@ -141,6 +141,7 @@ export default function TaskTable({tasks}) {
               <th className="px-4 py-3 text-left">End Date</th>
               <th className="px-4 py-3 text-left">Priority</th>
               <th className="px-4 py-3 text-left">Status</th>
+              <th className="px-4 py-3 text-left">Remarks</th>
               <th className="px-4 py-3 text-left">Actions</th>
             </tr>
           </thead>
@@ -148,7 +149,7 @@ export default function TaskTable({tasks}) {
           <tbody className="divide-y divide-gray-200 text-sm">
             {pageSlice.length === 0 ? (
               <tr>
-                <td colSpan={9} className="p-6 text-center text-gray-500">
+                <td colSpan={10} className="p-6 text-center text-gray-500">
                   No tasks found
                 </td>
               </tr>
@@ -186,7 +187,7 @@ export default function TaskTable({tasks}) {
                       <div className="w-8 h-8 flex items-center justify-center bg-green-100 text-green-700 rounded-full">
                         {(t.assignedBy || "?")[0].toUpperCase()}
                       </div>
-                      <span>{t.assignedBy}</span>
+                      <span>{ t.assignedBy}</span>
                     </div>
                   </td>
 
@@ -216,6 +217,25 @@ export default function TaskTable({tasks}) {
                     </select>
                   </td>
 
+                  {/* ✅ REMARKS WITH ATTACHMENTS INDICATOR */}
+                  <td className="px-4 py-3 text-xs cursor-pointer hover:bg-gray-100"
+                      onClick={() => openDetails(t)}>
+                    <div className="flex flex-col gap-1">
+                      {t.remarks ? (
+                        <div className="text-gray-700 max-w-xs truncate">
+                          <strong>Note:</strong> {t.remarks}
+                        </div>
+                      ) : (
+                        <div className="text-gray-400 italic">-</div>
+                      )}
+                      {t.attachments && t.attachments.length > 0 && (
+                        <div className="text-indigo-600 font-semibold">
+                          📎 {t.attachments.length} file(s) attached
+                        </div>
+                      )}
+                    </div>
+                  </td>
+
                   {/* ✅ ACTIONS */}
                   <td className="px-4 py-3">
                     <div className="flex gap-2">
@@ -233,6 +253,8 @@ export default function TaskTable({tasks}) {
                       <button
                         className="px-3 py-1 bg-red-500 text-white rounded-md text-xs"
                         onClick={(e) => {
+                          console.log("tiiiiiissssssss- ",t)
+                          // alert("Delete clicked",  t);
                           e.stopPropagation();
                           setDeleteConfirm(t);
                         }}
@@ -256,8 +278,8 @@ export default function TaskTable({tasks}) {
           task={editingTask}
           onClose={() => setEditingTask(null)}
           onSave={async (updatedTask) => {
-            console.log(":::::in the save function", editingTask)
-            await updateTask(editingTask.uuid, editingTask);
+            console.log(":::::in the save function", updatedTask)
+            await updateTask(updatedTask.uuid || updatedTask.id, updatedTask);
             setEditingTask(null);
           }}
         />
@@ -284,7 +306,7 @@ export default function TaskTable({tasks}) {
 
               <button
                 onClick={() => {
-                  deleteTask(deleteConfirm.id);
+                  deleteTask(deleteConfirm.uuid);
                   setDeleteConfirm(null);
                 }}
                 className="px-4 py-2 bg-red-600 text-white rounded"

@@ -30,9 +30,16 @@ const Signup = () => {
       return;
     }
 
+    if (form.password.length < 3) {
+      alert("Password must be at least 3 characters");
+      return;
+    }
+
     const { confirmPassword, ...signupData } = form; // Remove confirmPassword before sending
 
     try {
+      console.log("📤 Sending signup data:", signupData);
+      
       const res = await fetch("http://localhost:3001/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -40,14 +47,18 @@ const Signup = () => {
       });
 
       const data = await res.json();
+      console.log("📥 Response:", res.status, data);
+      
       if (res.ok) {
-        alert("Signup successful. Please login.");
+        alert("✅ Signup successful. Please login.");
         navigate("/login");
       } else {
-        alert(data.message || "Signup failed");
+        console.error("❌ Signup error:", data);
+        alert(data.message || data.error || "Signup failed. Please try again.");
       }
     } catch (err) {
-      alert("Server error. Please try again.");
+      console.error("❌ Network error:", err);
+      alert("Server error. Please try again. " + err.message);
     }
   };
 

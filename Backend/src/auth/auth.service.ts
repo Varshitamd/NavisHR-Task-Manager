@@ -24,12 +24,24 @@ export class AuthService {
   // ✅ SIGNUP
   async create(dto: CreateAuthDto): Promise<Auth> {
     try {
-      console.log("dto", dto);
+      console.log("🔍 Signup attempt with dto:", dto);
 
-      const user = {...dto, role:"user"};
-      return await this.authRepo.save(user);
+      // Check if user already exists
+      const existingUser = await this.authRepo.findOneBy({ email: dto.email });
+      if (existingUser) {
+        throw new InternalServerErrorException('Email already registered');
+      }
+
+      const user = { ...dto, role: "user" };
+      console.log("📝 Creating user:", user);
+      
+      const savedUser = await this.authRepo.save(user);
+      console.log("✅ User created successfully:", savedUser);
+      
+      return savedUser;
     } catch (error) {
-      throw new InternalServerErrorException('Signup failed');
+      console.error("❌ Signup error:", error.message, error);
+      throw new InternalServerErrorException(error.message || 'Signup failed');
     }
   }
 

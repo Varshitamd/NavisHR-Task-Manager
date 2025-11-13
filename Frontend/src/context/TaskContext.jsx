@@ -6,13 +6,14 @@ import { useAuth } from "./AuthContext";
 const TaskContext = createContext();
 
 export function TaskProvider({ children }) {
-  const { user } = useAuth();
+  const { user, token: authToken } = useAuth();
   const [tasks, setTasks] = useState([]);
   const [userList, setUserList] = useState([]);
   const [toast, setToast] = useState(null);
 
   const API = "http://localhost:3001/api";
-  const token = localStorage.getItem("token");
+  // ✅ Use token from AuthContext instead of localStorage for reactivity
+  const token = authToken || localStorage.getItem("token");
   const authHeader = token ? { Authorization: `Bearer ${token}` } : {};
 
   /* ------------------------------------------------------------
@@ -41,6 +42,7 @@ export function TaskProvider({ children }) {
 
       const mapped = related.map((t) => ({
         id: t.uuid,
+        uuid: t.uuid,
         taskName: t.taskName,
         taskDesc: t.taskDesc,
         assignTo: t.assignTo,
@@ -49,6 +51,7 @@ export function TaskProvider({ children }) {
         endDate: t.endDate,
         status: t.status,
         priority: t.priority,
+        remarks: t.remarks || '',
         attachments: t.attachments || [],
       }));
 
@@ -67,16 +70,21 @@ export function TaskProvider({ children }) {
   ------------------------------------------------------------ */
   const loadUsers = async () => {
     try {
+      console.log("📥 Loading users with token:", !!token);
       const res = await axios.get(`${API}/auth/all`, { headers: authHeader });
+      console.log("✅ Users loaded:", res.data);
       setUserList(res.data || []);
     } catch (err) {
       console.error("❌ Failed to load users:", err.response?.data || err);
+      console.error("Error status:", err.response?.status);
     }
   };
 
   useEffect(() => {
-    loadUsers();
-  }, []);
+    if (token) {
+      loadUsers();
+    }
+  }, [token]);
 
   /* ------------------------------------------------------------
      ✅ CREATE TASK (with assignedBy + instant UI)
@@ -106,28 +114,40 @@ export function TaskProvider({ children }) {
   };
 
   /* ------------------------------------------------------------
-     ✅ UPDATED: UPDATE FULL TASK (added userEmail)
+     ✅ UPDATE FULL TASK (without assignedBy - it should never change)
   ------------------------------------------------------------ */
   const updateTask = async (id, task) => {
     try {
+      // Use uuid if provided, otherwise use id
+      const taskId = task.uuid || id;
+      
       const payload = {
         taskName: task.taskName,
         taskDesc: task.taskDesc,
         assignTo: task.assignTo,
-        assignedBy: task.assignedBy,
         startDate: task.startDate,
         endDate: task.endDate,
         status: task.status,
         priority: task.priority,
-        userEmail: user?.email, // ✅ added for backend permission validation
+        remarks: task.remarks || "",
       };
 
-      await axios.put(`${API}/task/${id}`, payload, { headers: authHeader });
+      console.log("📡 Sending update request:", { taskId, payload });
+      const response = await axios.put(`${API}/task/${taskId}`, payload, { headers: authHeader });
+      
+      if (response.data.success === false) {
+        showToast(`❌ ${response.data.message}`, "error");
+        return false;
+      }
+
       await loadTasks();
       showToast("📝 Task updated successfully!", "info");
+      return true;
     } catch (err) {
       console.error("❌ Update task failed:", err.response?.data || err);
-      showToast("❌ Failed to update task!", "error");
+      const errorMsg = err.response?.data?.message || "Failed to update task!";
+      showToast(`❌ ${errorMsg}`, "error");
+      return false;
     }
   };
 
@@ -154,13 +174,54 @@ export function TaskProvider({ children }) {
   ------------------------------------------------------------ */
   const deleteTask = async (id) => {
     try {
+      const response = await axios.delete(`${API}/task/${id}`, { headers: authHeader });
+      
+      if (response.data.success === false) {
+        showToast(`❌ ${response.data.message}`, "error");
+        return false;
+      }
+
+      // Remove from local state immediately for better UX
       setTasks((prev) => prev.filter((t) => t.id !== id));
-      await axios.delete(`${API}/task/${id}`, { headers: authHeader });
+      // Also refresh to ensure sync
       await loadTasks();
-      showToast("🗑️ Task deleted", "delete");
+      showToast("🗑️ Task deleted successfully!", "delete");
+      return true;
     } catch (err) {
       console.error("❌ Delete failed:", err.response?.data || err.message || err);
-      showToast("❌ Failed to delete task!", "error");
+      const errorMsg = err.response?.data?.message || "Failed to delete task!";
+      showToast(`❌ ${errorMsg}`, "error");
+      // Reload tasks to revert optimistic update if delete failed
+      await loadTasks();
+      return false;
+    }
+  };
+
+  /* ------------------------------------------------------------
+     ✅ TRANSFER TASK TO ANOTHER USER
+  ------------------------------------------------------------ */
+  const transferTask = async (taskId, newAssignee) => {
+    try {
+      console.log("🔄 Transferring task:", { taskId, newAssignee });
+      const response = await axios.put(
+        `${API}/task/${taskId}/transfer`,
+        { newAssignee },
+        { headers: authHeader }
+      );
+
+      if (response.data.success === false) {
+        showToast(`❌ ${response.data.message}`, "error");
+        return false;
+      }
+
+      await loadTasks();
+      showToast(`✅ Task transferred to ${newAssignee}!`, "success");
+      return true;
+    } catch (err) {
+      console.error("❌ Transfer failed:", err.response?.data || err);
+      const errorMsg = err.response?.data?.message || "Failed to transfer task!";
+      showToast(`❌ ${errorMsg}`, "error");
+      return false;
     }
   };
 
@@ -181,6 +242,7 @@ export function TaskProvider({ children }) {
         updateTask,
         updateStatus,
         deleteTask,
+        transferTask,
         refreshTasks: loadTasks,
       }}
     >

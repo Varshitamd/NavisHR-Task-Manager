@@ -39,7 +39,7 @@ export default function App() {
           <Routes>
             {/* ✅ PUBLIC ROUTES */}
             <Route element={<PublicRoute />}>
-              <Route path="/" element={<Navigate to="/login" replace />} />
+              <Route path="/" element={<Navigate to={role ? "/dashboard" : "/login"} replace />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
             </Route>

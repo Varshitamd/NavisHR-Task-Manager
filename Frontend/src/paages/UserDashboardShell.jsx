@@ -8,34 +8,52 @@ import TaskModal from "../components/TaskModal";
 
 export default function UserDashboardShell() {
   const [tab, setTab] = useState("my-tasks");
-  const { user } = useAuth();
+  const { user, token } = useAuth();
 
   const [allTasks, setAllTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
 
   useEffect(() => {
-    if (!user?.email) return;
+    if (!user?.email || !token) {
+      console.log("❌ Missing user or token:", { user: user?.email, token: !!token });
+      setLoading(false);
+      return;
+    }
 
-    const token = localStorage.getItem("token");
     setLoading(true);
 
     const fetchTasks = async () => {
       try {
+        console.log("📥 Fetching tasks with token:", token.substring(0, 20) + "...");
         const res = await fetch("http://localhost:3001/api/task/all", {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { 
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
         });
+
+        if (!res.ok) {
+          console.error(`❌ Failed to fetch tasks: ${res.status} ${res.statusText}`);
+          const errorData = await res.text();
+          console.error("Error response:", errorData);
+          setAllTasks([]);
+          return;
+        }
+
         const data = await res.json();
+        console.log("✅ Tasks fetched successfully:", data);
         setAllTasks(data || []);
       } catch (err) {
-        console.error("Error fetching tasks:", err);
+        console.error("❌ Error fetching tasks:", err);
+        setAllTasks([]);
       } finally {
         setLoading(false);
       }
     };
 
     fetchTasks();
-  }, [user]);
+  }, [user, token]);
 
   const myTasks = allTasks.filter(
     (t) => t.assignTo?.toLowerCase() === user?.email?.toLowerCase()

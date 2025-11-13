@@ -72,6 +72,7 @@ export class TaskService {
       endDate: { from: null, to: saved.endDate },
       status: { from: null, to: saved.status },
       priority: { from: null, to: saved.priority },
+      remarks: { from: null, to: saved.remarks },
       attachments: { from: null, to: attachments },
     });
 
@@ -97,6 +98,7 @@ export class TaskService {
       endDate: { from: null, to: saved.endDate },
       status: { from: null, to: saved.status },
       priority: { from: null, to: saved.priority },
+      remarks: { from: null, to: saved.remarks },
     });
 
     return saved;
@@ -192,17 +194,16 @@ export class TaskService {
   if (!canEdit) {
     return { success: false, message: 'You cannot edit this task' };
   }
-
-  // ✅ Only update real task fields
+  // ✅ Only update real task fields (assignedBy should never change)
   const cleanDto: Partial<Task> = {
     taskName: dto.taskName,
     taskDesc: dto.taskDesc,
     assignTo: dto.assignTo,
-    assignedBy: task.assignedBy,
     startDate: dto.startDate,
     endDate: dto.endDate,
     status: dto.status,
     priority: dto.priority,
+    remarks: dto.remarks,
   };
 
   const changes = this.diff(task, cleanDto);
@@ -242,14 +243,52 @@ export class TaskService {
     const task = await this.taskRepo.findOneBy({ uuid: id });
     if (!task) return { success: false, message: 'Task not found' };
 
-    if (task.assignedBy !== user.email && user.role !== 'admin') {
+    // ✅ Allow admin or the task creator to delete
+    const canDelete = 
+      user.role === 'admin' ||
+      task.assignedBy?.toLowerCase() === user.email.toLowerCase();
+
+    if (!canDelete) {
       return { success: false, message: 'You cannot delete this task' };
     }
 
-    await this.taskRepo.delete(id);
+    // ✅ FIXED: Record the deletion log BEFORE deleting the task
     await this.recordLog(id, 'DELETED', user.email);
+    await this.taskRepo.delete({ uuid: id });
 
-    return { success: true };
+    return { success: true, message: 'Task deleted successfully' };
+  }
+
+  /* ---------------------------------------------------------
+     ✅ TRANSFER TASK TO ANOTHER USER
+  --------------------------------------------------------- */
+  async transferTask(id: string, newAssignee: string, user: any) {
+    const task = await this.taskRepo.findOneBy({ uuid: id });
+
+    if (!task) {
+      return { success: false, message: 'Task not found' };
+    }
+
+    // ✅ Only admin or task creator can transfer
+    const canTransfer =
+      user.role === 'admin' ||
+      task.assignedBy?.toLowerCase() === user.email.toLowerCase();
+
+    if (!canTransfer) {
+      return { success: false, message: 'Only admin or task creator can transfer this task' };
+    }
+
+    const oldAssignee = task.assignTo;
+    task.assignTo = newAssignee;
+
+    await this.taskRepo.save(task);
+
+    // ✅ Log the transfer
+    await this.recordLog(id, 'TRANSFERRED', user.email, {
+      assignTo: { from: oldAssignee, to: newAssignee },
+    });
+
+    return { success: true, message: `Task transferred from ${oldAssignee} to ${newAssignee}` };
   }
 
   /* ---------------------------------------------------------

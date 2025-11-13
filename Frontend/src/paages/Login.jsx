@@ -51,9 +51,9 @@ const Login = () => {
       localStorage.setItem("userid", data.user?.id || "");
 
       login(userData, data.accessToken || data.token || "");
-      alert("Login successful");
+      alert("✅ Login successful");
 
-      navigate(defaultRole === "admin" ? "/dashboard" : "/user-dashboard");
+      navigate("/dashboard", { replace: true });
     } catch (err) {
       console.error("Login error:", err);
       alert("Server error. Please try again.");

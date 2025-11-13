@@ -59,9 +59,8 @@ export class AuthController {
   ===================================================== */
 
   @ApiBearerAuth('JWT-auth') // ✅ Tell Swagger token required
-  @Roles('admin')
   @Get('all')
-  @ApiOperation({ summary: 'Get all users (Admin only)' })
+  @ApiOperation({ summary: 'Get all users (Protected)' })
   @ApiResponse({ status: 200 })
   findAll() {
     return this.authService.findAll();

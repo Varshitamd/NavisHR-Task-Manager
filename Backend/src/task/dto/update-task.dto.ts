@@ -40,6 +40,12 @@ export class UpdateTaskDto extends PartialType(CreateTaskDto) {
   @IsString()
   priority?: string;
 
+  // ✅ Remarks field for updates
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  remarks?: string;
+
   /* ✅ Attachments can also be updated */
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()

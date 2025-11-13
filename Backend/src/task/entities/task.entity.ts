@@ -36,6 +36,10 @@ export class Task {
   @Column({ default: 'medium' })
   priority: string;
 
+  // ✅ Remarks/Notes field
+  @Column({ nullable: true })
+  remarks?: string;
+
   // ✅ Attachments stored as array of filenames
   @Column('simple-array', { nullable: true })
   attachments?: string[];

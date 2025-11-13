@@ -58,11 +58,11 @@ export class TaskController {
   constructor(private readonly taskService: TaskService) {}
 
   /* ---------------------------------------------------------
-     ✅ CREATE TASK WITH FILES (Admin only)
+     ✅ CREATE TASK WITH FILES (Admin and Users)
   --------------------------------------------------------- */
-  @ApiOperation({ summary: 'Create a task with file uploads (Admin only)' })
+  @ApiOperation({ summary: 'Create a task with file uploads (Admin and Users)' })
   @ApiResponse({ status: 201, description: 'Task created successfully' })
-  @Roles('admin')
+  @Roles('admin', 'user')
   @Post('create-with-files')
   @UseInterceptors(FilesInterceptor('attachments', 10, { storage }))
   async createWithFiles(
@@ -77,21 +77,21 @@ export class TaskController {
   /* ---------------------------------------------------------
      ✅ CREATE TASK (JSON only)
   --------------------------------------------------------- */
-  @ApiOperation({ summary: 'Create a new task (JSON only, Admin only)' })
-  @Roles('admin')
+  @ApiOperation({ summary: 'Create a new task (JSON only, Admin and Users)' })
+  @Roles('admin', 'user')
   @Post('create')
   create(@Request() req, @Body() dto: CreateTaskDto) {
     return this.taskService.create(dto, req.user);
   }
 
   /* ---------------------------------------------------------
-     ✅ GET ALL TASKS (Admin only)
+     ✅ GET ALL TASKS (Admin and Users)
   --------------------------------------------------------- */
-  @ApiOperation({ summary: 'Get all tasks (Admin only)' })
-  @Roles('admin')
+  @ApiOperation({ summary: 'Get all tasks (Admin gets all, users get their own)' })
+  @Roles('admin', 'user')
   @Get('all')
-  findAll() {
-    return this.taskService.findAll();
+  findAll(@Request() req) {
+    return this.taskService.findAll(req.user);
   }
 
   /* ---------------------------------------------------------
@@ -125,21 +125,30 @@ export class TaskController {
   }
 
   /* ---------------------------------------------------------
-     ✅ UPDATE TASK (Admin only)
+     ✅ UPDATE TASK (Admin or Task Creator/Assignee)
   --------------------------------------------------------- */
-  @ApiOperation({ summary: 'Update a task (Admin only)' })
-  @Roles('admin')
+  @ApiOperation({ summary: 'Update a task (Admin, Creator, or Assignee)' })
+  @Roles('admin', 'user')
   @Put(':id')
   update(@Param('id') id: string, @Body() dto: UpdateTaskDto, @Request() req) {
-    console.log(";;;------------------------ ", dto, "----------------id is ", id)
     return this.taskService.update(id, dto, req.user);
   }
 
   /* ---------------------------------------------------------
-     ✅ DELETE TASK (Admin only)
+     ✅ UPDATE TASK STATUS ONLY
   --------------------------------------------------------- */
-  @ApiOperation({ summary: 'Delete a task (Admin only)' })
-  @Roles('admin')
+  @ApiOperation({ summary: 'Update task status only' })
+  @Roles('admin', 'user')
+  @Put(':id/status')
+  updateStatus(@Param('id') id: string, @Body() body: { status: string }, @Request() req) {
+    return this.taskService.updateStatus(id, body.status, req.user);
+  }
+
+  /* ---------------------------------------------------------
+     ✅ DELETE TASK (Admin or Task Creator)
+  --------------------------------------------------------- */
+  @ApiOperation({ summary: 'Delete a task (Admin or Creator)' })
+  @Roles('admin', 'user')
   @Delete(':id')
   remove(@Param('id') id: string, @Request() req) {
     return this.taskService.remove(id, req.user);
@@ -157,12 +166,16 @@ export class TaskController {
   }
 
   /* ---------------------------------------------------------
-     ✅ TRANSFER TASK (Placeholder for future)
+     ✅ TRANSFER TASK TO ANOTHER USER
   --------------------------------------------------------- */
-  @ApiOperation({ summary: 'Transfer task to another teammate (Coming soon)' })
+  @ApiOperation({ summary: 'Transfer task to another user' })
   @Roles('admin', 'user')
   @Put(':id/transfer')
-  async transferTask() {
-    return { message: 'Transfer endpoint not implemented yet.' };
+  async transferTask(
+    @Param('id') id: string,
+    @Body() body: { newAssignee: string },
+    @Request() req,
+  ) {
+    return this.taskService.transferTask(id, body.newAssignee, req.user);
   }
 }

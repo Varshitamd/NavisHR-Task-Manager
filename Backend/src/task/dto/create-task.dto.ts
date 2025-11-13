@@ -32,6 +32,16 @@ export class CreateTaskDto {
   @IsString()
   priority?: string;
 
+  // ✅ Remarks field
+  @ApiProperty({
+    example: 'This is an important task that needs urgent attention',
+    required: false,
+    description: 'Additional remarks or notes for the task',
+  })
+  @IsOptional()
+  @IsString()
+  remarks?: string;
+
   /* ✅ Attachments added */
   @ApiProperty({
     type: [String],
