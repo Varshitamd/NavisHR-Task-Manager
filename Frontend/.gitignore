@@ -1,0 +1,16 @@
+# Node dependencies
+**/node_modules/
+**/.env
+**/dist/
+**/build/
+
+# Logs
+*.log
+
+# Editor folders
+.vscode/
+.idea/
+
+# System files
+.DS_Store
+Thumbs.db
